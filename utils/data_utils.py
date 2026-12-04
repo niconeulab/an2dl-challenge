@@ -44,41 +44,19 @@ class RandomCLAHE:
 
 
 def get_transforms(train):
-
     if train:
         return transforms.Compose([
-
-            # Slight random crop, preserving galaxy structures
             transforms.RandomResizedCrop(
                 IMG_SIZE,
                 scale=(0.95, 1.0),
                 ratio=(0.95, 1.05)
             ),
-
-            # Geometric augmentations
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.RandomVerticalFlip(p=0.5),
             transforms.RandomRotation(degrees=180),
-
-            # Mild brightness, contrast and saturation variations
-            transforms.RandomApply(
-                [
-                    transforms.ColorJitter(
-                        brightness=0.05,
-                        contrast=0.10,
-                        saturation=0.02
-                    )
-                ],
-                p=0.2
-            ),
-
-            # Tensor conversion
             transforms.ToTensor(),
-
-            # ImageNet normalization
             transforms.Normalize(MEAN, STD)
         ])
-
     else:
         return transforms.Compose([
             transforms.Resize(IMG_SIZE),
