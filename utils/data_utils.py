@@ -55,6 +55,7 @@ def get_transforms(train):
             transforms.RandomVerticalFlip(),
             transforms.RandomRotation(180),  # galaxies have no "up"
             transforms.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.4, hue=0.1),
+            transforms.RandomApply([transforms.GaussianBlur(kernel_size=9, sigma=(0.1, 2.0))], p=0.3),  # NEW: ~26% of test is blurry
             transforms.ToTensor(),
             ChannelGain(),
             FakeArtifact(p=0.2),
