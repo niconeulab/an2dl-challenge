@@ -6,6 +6,7 @@ import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 from timm.data import resolve_model_data_config
+from utils.tta import predict_tta
 from utils.data_utils import GalaxyDataset, EXT, get_transforms
 from utils.model_utils import build_model
 from scripts.train import get_device
@@ -53,14 +54,34 @@ def predict(cfg):
     all_ids = []
     all_preds = []
 
+    
     # Inference
+    use_tta = cfg.get("predict", {}).get("tta", False)
+
+    print("TTA enabled:", use_tta)
+
     with torch.inference_mode():
-        for imgs, batch_ids in tqdm(loader, desc="Predict"):
-            imgs = imgs.to(device, non_blocking=(device == "cuda"))
-            logits = model(imgs)
-            predictions = logits.argmax(dim=1)
+
+        for imgs, batch_ids in tqdm(
+            loader,
+            desc="Predict TTA" if use_tta else "Predict"
+        ):
+
+            imgs = imgs.to(
+                device,
+                non_blocking=(device == "cuda")
+            )
+
+            if use_tta:
+                outputs = predict_tta(model, imgs)
+            else:
+                outputs = model(imgs)
+
+            predictions = outputs.argmax(dim=1)
+
             all_preds.extend(predictions.cpu().tolist())
             all_ids.extend(list(batch_ids))
+
 
     # Validate predictions
     assert len(all_ids) == len(ids)
@@ -73,11 +94,20 @@ def predict(cfg):
 
     os.makedirs(out_dir, exist_ok=True)
 
-    filename = (
-        "submission_debug.csv"
-        if t["debug"]
-        else "submission.csv"
-    )
+    if cfg["train"]["debug"]:
+        filename = (
+            "submission_debug_tta.csv"
+            if use_tta
+            else "submission_debug.csv"
+        )
+    else:
+        filename = (
+            "submission_tta.csv"
+            if use_tta
+            else "submission_standard.csv"
+        )
+
+    out_path = os.path.join(out_dir, filename)
 
     out_path = os.path.join(out_dir, filename)
 
