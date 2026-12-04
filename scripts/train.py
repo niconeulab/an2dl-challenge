@@ -22,6 +22,12 @@ def get_device():
 def train(cfg):
     d, t = cfg["data"], cfg["train"]
     device = get_device()
+
+    # Set random seed for reproducibility
+    torch.manual_seed(d["seed"])
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(d["seed"])
+
     splits_dir = os.path.join(d["root"], d["splits_dir"])
     img_dir = os.path.join(d["root"], d["train_img_dir"])
 
