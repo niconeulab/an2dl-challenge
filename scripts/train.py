@@ -34,15 +34,22 @@ def train(cfg):
     train_df = pd.read_csv(os.path.join(splits_dir, "train_split.csv"))
     val_df = pd.read_csv(os.path.join(splits_dir, "val_split.csv"))
 
-    # Class weights: rare classes count more in the loss (computed on the full train split)
-    counts = torch.bincount(torch.tensor(train_df["label"].values), minlength=NUM_CLASSES)
-    #class_weights = (len(train_df) / (NUM_CLASSES * counts)).float().to(device)
+    # Class weights: compensate for class imbalance
+    counts = torch.bincount(
+        torch.tensor(train_df["label"].values),
+        minlength=NUM_CLASSES
+    )
 
-    #use less aggressive class weights to avoid overfitting on rare classes
-    class_weights = torch.sqrt(len(train_df) / (NUM_CLASSES * counts))
+    # Use less aggressive weights to avoid overfitting on rare classes
+    class_weights = torch.sqrt(
+        len(train_df) / (NUM_CLASSES * counts)
+    )
 
+    # Give class 0 slightly more importance
+    class_weights[0] *= 1.3
+
+    # Normalize weights
     class_weights = class_weights / class_weights.mean()
-
     class_weights = class_weights.to(device)    
     epochs = t["epochs"]
     if t["debug"]:
