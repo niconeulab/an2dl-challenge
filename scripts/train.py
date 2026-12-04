@@ -100,10 +100,16 @@ def train(cfg):
         scheduler.step()
 
         # --- validate ---
-        y_true, y_pred = evaluate(model, val_loader, device)
+        y_true, y_pred, val_loss = evaluate(model, val_loader, device, criterion)
         f1 = weighted_f1(y_true, y_pred)
-        print(f"Epoch {epoch}: loss {total_loss / len(train_loader):.4f}  val F1 {f1:.4f}")
+        train_loss = total_loss / len(train_loader)
 
+        print(
+            f"Epoch {epoch}/{epochs}: "
+            f"Train Loss {train_loss:.4f} | "
+            f"Val Loss {val_loss:.4f} | "
+            f"Val F1 {f1:.4f}"
+        )
         if f1 > best_f1:
             best_f1 = f1
             best_true, best_pred = y_true, y_pred
