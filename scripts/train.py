@@ -58,17 +58,24 @@ def train(cfg):
     model = build_model().to(device)
     
     # Different learning rates for backbone and classifier
+    classifier = model.get_classifier()
+
+    classifier_params = list(classifier.parameters())
+    classifier_param_ids = {id(p) for p in classifier_params}
+
+    backbone_params = [
+        p for p in model.parameters()
+        if id(p) not in classifier_param_ids
+    ]
+
     optimizer = torch.optim.AdamW(
         [
             {
-                "params": [
-                    p for name, p in model.named_parameters()
-                    if not name.startswith("head.")
-                ],
+                "params": backbone_params,
                 "lr": 1e-5
             },
             {
-                "params": model.head.parameters(),
+                "params": classifier_params,
                 "lr": 1e-4
             }
         ],
