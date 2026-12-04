@@ -85,6 +85,8 @@ def train(cfg):
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=use_amp):
                 loss = criterion(model(imgs), labels)
             scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)  # NEW: back to real gradient sizes before clipping
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)  # NEW: blocks the jumps that collapsed fold3
             scaler.step(optimizer)
             scaler.update()
             ema.update_parameters(model)  # update the EMA weights after every step
