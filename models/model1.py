@@ -1,7 +1,7 @@
 
 import timm
 
-MODEL_NAME = "convnext_tiny.in12k_ft_in1k"
+MODEL_NAME = "densenet121"
 NUM_CLASSES = 10
 
 
@@ -16,7 +16,7 @@ def build_model(pretrained=True, freeze_backbone=False):
         for param in model.parameters():
             param.requires_grad = False
 
-        for param in model.head.parameters():
+        for param in model.get_classifier().parameters():
             param.requires_grad = True
 
     return model
