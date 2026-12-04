@@ -61,13 +61,15 @@ def train(cfg):
     optimizer = torch.optim.AdamW(
         [
             {
-                "params": [p for name, p in model.named_parameters()
-                        if not name.startswith("classifier.")],
-                "lr": 1e-5  # Smaller LR: preserve pretrained features
+                "params": [
+                    p for name, p in model.named_parameters()
+                    if not name.startswith("head.")
+                ],
+                "lr": 1e-5
             },
             {
-                "params": model.classifier.parameters(),
-                "lr": 1e-4  # Higher LR: train the new classifier faster
+                "params": model.head.parameters(),
+                "lr": 1e-4
             }
         ],
         weight_decay=0.05

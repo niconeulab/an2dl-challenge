@@ -1,10 +1,11 @@
+
 import timm
 
-MODEL_NAME = "tf_efficientnetv2_s.in21k_ft_in1k"
+MODEL_NAME = "convnext_tiny.in12k_ft_in1k"
 NUM_CLASSES = 10
 
 
-def build_model(pretrained=True, freeze_backbone=True):
+def build_model(pretrained=True, freeze_backbone=False):
     model = timm.create_model(
         MODEL_NAME,
         pretrained=pretrained,
@@ -15,7 +16,7 @@ def build_model(pretrained=True, freeze_backbone=True):
         for param in model.parameters():
             param.requires_grad = False
 
-        for param in model.classifier.parameters():
+        for param in model.head.parameters():
             param.requires_grad = True
 
     return model
