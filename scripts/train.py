@@ -6,7 +6,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from utils.data_utils import GalaxyDataset
-from utils.metrics import weighted_f1, report
+from utils.metrics import weighted_f1, macro_f1, report
 from models.model1 import build_model, NUM_CLASSES
 from scripts.eval import evaluate
 
@@ -72,11 +72,11 @@ def train(cfg):
         [
             {
                 "params": backbone_params,
-                "lr": 1e-5
+                "lr": 5e-6
             },
             {
                 "params": classifier_params,
-                "lr": 1e-4
+                "lr": 5e-5
             }
         ],
         weight_decay=0.05
@@ -108,20 +108,22 @@ def train(cfg):
 
         # --- validate ---
         y_true, y_pred, val_loss = evaluate(model, val_loader, device, criterion)
-        f1 = weighted_f1(y_true, y_pred)
+        weighted = weighted_f1(y_true, y_pred)
+        macro = macro_f1(y_true, y_pred)
         train_loss = total_loss / len(train_loader)
 
         print(
             f"Epoch {epoch}/{epochs}: "
             f"Train Loss {train_loss:.4f} | "
             f"Val Loss {val_loss:.4f} | "
-            f"Val F1 {f1:.4f}"
+            f"Weighted F1 {weighted:.4f} | "
+            f"Macro F1 {macro:.4f}"
         )
-        if f1 > best_f1:
-            best_f1 = f1
+        if macro > best_f1:
+            best_f1 = macro
             best_true, best_pred = y_true, y_pred
             torch.save(model.state_dict(), os.path.join(ckpt_dir, "best.pt"))
             print("  saved new best model")
 
-    print(f"Best val weighted F1: {best_f1:.4f}")
+    print(f"Best val macro F1: {best_f1:.4f}")
     report(best_true, best_pred)

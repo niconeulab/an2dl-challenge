@@ -1,7 +1,6 @@
-
 import timm
 
-MODEL_NAME = "densenet121"
+MODEL_NAME = "convnext_tiny"
 NUM_CLASSES = 10
 
 

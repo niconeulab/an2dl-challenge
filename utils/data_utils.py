@@ -1,6 +1,5 @@
 
 import os
-import cv2
 import numpy as np
 
 from PIL import Image
@@ -14,43 +13,10 @@ MEAN = [0.485, 0.456, 0.406]
 STD = [0.229, 0.224, 0.225]
 
 
-# Apply CLAHE to improve local contrast
-class RandomCLAHE:
-    def __init__(self, p=0.3, clip_limit=2.0, tile_grid_size=(8, 8)):
-        self.p = p
-        self.clahe = cv2.createCLAHE(
-            clipLimit=clip_limit,
-            tileGridSize=tile_grid_size
-        )
-
-    def __call__(self, img):
-        if np.random.random() > self.p:
-            return img
-
-        img = np.array(img.convert("RGB"))
-
-        # Convert RGB to LAB color space
-        lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
-        l, a, b = cv2.split(lab)
-
-        # Apply CLAHE only to the luminance channel
-        l = self.clahe.apply(l)
-
-        lab = cv2.merge((l, a, b))
-        img = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
-
-        return Image.fromarray(img)
-
-
-
 def get_transforms(train):
     if train:
         return transforms.Compose([
-            transforms.RandomResizedCrop(
-                IMG_SIZE,
-                scale=(0.95, 1.0),
-                ratio=(0.95, 1.05)
-            ),
+            transforms.Resize((IMG_SIZE, IMG_SIZE)),
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.RandomVerticalFlip(p=0.5),
             transforms.RandomRotation(degrees=180),
@@ -59,10 +25,11 @@ def get_transforms(train):
         ])
     else:
         return transforms.Compose([
-            transforms.Resize(IMG_SIZE),
+            transforms.Resize((IMG_SIZE, IMG_SIZE)),
             transforms.ToTensor(),
             transforms.Normalize(MEAN, STD)
         ])
+
 
 class GalaxyDataset(Dataset):
     def __init__(self, df, img_dir, train=False):
@@ -76,6 +43,7 @@ class GalaxyDataset(Dataset):
 
     def __getitem__(self, i):
         img_id = self.df.loc[i, "id"]
+
         img = Image.open(
             os.path.join(self.img_dir, img_id + EXT)
         ).convert("RGB")
