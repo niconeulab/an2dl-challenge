@@ -89,7 +89,8 @@ def train(cfg):
 
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
 
-    ckpt_dir = os.path.join(cfg["output_dir"], "checkpoints", "resnet50")    os.makedirs(ckpt_dir, exist_ok=True)
+    ckpt_dir = os.path.join(cfg["output_dir"], "checkpoints", "resnet50")    
+    os.makedirs(ckpt_dir, exist_ok=True)
     best_f1 = -1.0  # so the first epoch is always saved
 
     for epoch in range(1, epochs + 1):
