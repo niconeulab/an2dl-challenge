@@ -72,14 +72,14 @@ def train(cfg):
         [
             {
                 "params": backbone_params,
-                "lr": 1e-4
+                "lr": 1e-5
             },
             {
                 "params": classifier_params,
-                "lr": 5e-4
+                "lr": 1e-4
             }
         ],
-        weight_decay=1e-4
+        weight_decay=0.05
     )
 
     criterion = nn.CrossEntropyLoss(

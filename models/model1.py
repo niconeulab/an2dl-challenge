@@ -1,6 +1,6 @@
 import timm
 
-MODEL_NAME = "resnet50"
+MODEL_NAME = "convnext_tiny"
 NUM_CLASSES = 10
 
 def build_model(pretrained=True, freeze_backbone=False):
