@@ -2,7 +2,7 @@ import os
 import pandas as pd
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, WeightedRandomSampler
 from tqdm import tqdm
 
 from utils.data_utils import GalaxyDataset
@@ -45,9 +45,6 @@ def train(cfg):
         len(train_df) / (NUM_CLASSES * counts)
     )
 
-    # Give class 0 slightly more importance
-    class_weights[0] *= 1.3
-
     # Normalize weights
     class_weights = class_weights / class_weights.mean()
     class_weights = class_weights.to(device)    
@@ -57,8 +54,33 @@ def train(cfg):
         val_df = val_df.sample(32, random_state=d["seed"])
         epochs = t["debug_epochs"]
 
-    train_loader = DataLoader(GalaxyDataset(train_df, img_dir, train=True),
-                              batch_size=t["batch_size"], shuffle=True, num_workers=0)
+    train_dataset = GalaxyDataset(train_df, img_dir, train=True)
+
+    # Dataset without random augmentations, used to measure sample difficulty
+    difficulty_dataset = GalaxyDataset(train_df, img_dir, train=False)
+
+    difficulty_loader = DataLoader(
+        difficulty_dataset,
+        batch_size=t["batch_size"],
+        shuffle=False,
+        num_workers=0
+    )
+
+    # Initially, all images have the same sampling probability
+    sample_weights = torch.ones(len(train_dataset), dtype=torch.double)
+
+    sampler = WeightedRandomSampler(
+        weights=sample_weights,
+        num_samples=len(train_dataset),
+        replacement=True
+    )
+
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=t["batch_size"],
+        sampler=sampler,
+        num_workers=0
+    )
     val_loader = DataLoader(GalaxyDataset(val_df, img_dir),
                             batch_size=t["batch_size"], num_workers=0)
 
@@ -94,6 +116,13 @@ def train(cfg):
         label_smoothing=t["label_smoothing"]
     )
 
+    # Measure sample difficulty without class weighting.
+    # Class imbalance is already handled by the training criterion.
+    difficulty_criterion = nn.CrossEntropyLoss(
+        label_smoothing=t["label_smoothing"],
+        reduction="none"
+    )
+
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
 
     ckpt_dir = os.path.join(cfg["output_dir"], "checkpoints", "convnext_tiny")    
@@ -112,6 +141,33 @@ def train(cfg):
             optimizer.step()
             total_loss += loss.item()
         scheduler.step()
+
+        # --- update sample difficulty ---
+        model.eval()
+        all_losses = []
+
+        with torch.no_grad():
+            for imgs, labels in difficulty_loader:
+                imgs = imgs.to(device)
+                labels = labels.to(device)
+
+                logits = model(imgs)
+                losses = difficulty_criterion(logits, labels)
+
+                all_losses.extend(losses.cpu().tolist())
+
+        # Convert individual losses into sampling weights
+        losses = torch.tensor(all_losses, dtype=torch.double)
+
+        # Normalize losses to avoid excessively large sampling weights
+        losses = losses / (losses.mean() + 1e-8)
+
+        # Moderate hard-example mining:
+        # difficult images receive higher probability, but no image dominates
+        sample_weights = torch.clamp(losses, min=0.5, max=2.0)
+
+        # Update the sampler for the next epoch
+        sampler.weights = sample_weights
 
         # --- validate ---
         y_true, y_pred, val_loss = evaluate(model, val_loader, device, criterion)
