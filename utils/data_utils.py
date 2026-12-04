@@ -42,54 +42,40 @@ class RandomCLAHE:
         return Image.fromarray(img)
 
 
+
 def get_transforms(train):
 
     if train:
         return transforms.Compose([
 
-            # Random crop: slightly different framing
+            # Slight random crop, preserving galaxy structures
             transforms.RandomResizedCrop(
                 IMG_SIZE,
-                scale=(0.90, 1.0)
+                scale=(0.95, 1.0),
+                ratio=(0.95, 1.05)
             ),
 
-            # Random horizontal and vertical flips
+            # Geometric augmentations
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.RandomVerticalFlip(p=0.5),
-
-            # Random rotation between -180 and +180 degrees
             transforms.RandomRotation(degrees=180),
 
-            # Improve local contrast to make galaxy structures more visible
-            RandomCLAHE(p=0.3, clip_limit=2.0),
-
-            # Slight brightness, contrast and saturation variations
+            # Mild brightness, contrast and saturation variations
             transforms.RandomApply(
                 [
                     transforms.ColorJitter(
-                        brightness=0.10,
-                        contrast=0.20,
-                        saturation=0.05
+                        brightness=0.05,
+                        contrast=0.10,
+                        saturation=0.02
                     )
                 ],
-                p=0.3
+                p=0.2
             ),
 
-            # Occasionally simulate slightly blurred galaxy arms
-            transforms.RandomApply(
-                [
-                    transforms.GaussianBlur(
-                        kernel_size=3,
-                        sigma=(0.1, 0.5)
-                    )
-                ],
-                p=0.10
-            ),
-
-            # Convert image to tensor
+            # Tensor conversion
             transforms.ToTensor(),
 
-            # Normalize using ImageNet statistics
+            # ImageNet normalization
             transforms.Normalize(MEAN, STD)
         ])
 
@@ -99,7 +85,6 @@ def get_transforms(train):
             transforms.ToTensor(),
             transforms.Normalize(MEAN, STD)
         ])
-
 
 class GalaxyDataset(Dataset):
     def __init__(self, df, img_dir, train=False):
