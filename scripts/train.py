@@ -8,7 +8,7 @@ from tqdm import tqdm
 
 from utils.data_utils import GalaxyDataset
 from utils.metrics import weighted_f1, report
-from models.model1 import build_model, NUM_CLASSES
+from utils.model_utils import build_model, NUM_CLASSES  # CHANGED: picks ConvNeXt or DINOv3 from the config
 from scripts.eval import evaluate
 
 EMA_DECAY = 0.998  # EMA weights = average over roughly the last 1 / (1 - 0.998) = 500 steps (~5 epochs)
@@ -62,12 +62,20 @@ def train(cfg):
     val_loader = DataLoader(GalaxyDataset(val_df, img_dir),
                             batch_size=t["batch_size"], num_workers=4)
 
-    model = build_model().to(device)
+    model = build_model(cfg).to(device)  # CHANGED: cfg decides which model
     # EMA: a second copy of the model whose weights are a running average of the trained weights.
     # It is smoother than the raw model, usually generalises a bit better, and is what we save.
     ema = AveragedModel(model, multi_avg_fn=get_ema_multi_avg_fn(EMA_DECAY), use_buffers=True)
     criterion = nn.CrossEntropyLoss(weight=class_weights, label_smoothing=t["label_smoothing"])
-    optimizer = torch.optim.AdamW(model.parameters(), lr=t["lr"], weight_decay=0.05)
+    # CHANGED: two learning rates. The new 10-class head starts from random weights and gets head_lr,
+    # the pre-trained backbone gets the (smaller) lr. Without head_lr in the config both are lr (= as before).
+    head_params = list(model.get_classifier().parameters())
+    head_ids = {id(p) for p in head_params}
+    backbone_params = [p for p in model.parameters() if id(p) not in head_ids]
+    head_lr = t.get("head_lr", t["lr"])
+    optimizer = torch.optim.AdamW([{"params": backbone_params, "lr": t["lr"]},
+                                   {"params": head_params, "lr": head_lr}], weight_decay=0.05)
+    print(f"lr backbone {t['lr']}  head {head_lr}")
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
