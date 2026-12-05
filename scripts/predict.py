@@ -65,12 +65,13 @@ def predict(cfg):
     all_ids, all_preds = [], []
 
     with torch.no_grad():
-        for imgs, batch_ids in tqdm(loader, desc="Predict with TTA"):
+        for imgs, batch_ids in tqdm(loader, desc="Predict"):
             imgs = imgs.to(device)
 
             # Average predictions over 8 transformations
-            probs = predict_tta(model, imgs)
-
+            #probs = predict_tta(model, imgs)
+            logits = model(imgs)
+            probs = torch.softmax(logits, dim=1)
             all_preds += probs.argmax(dim=1).cpu().tolist()
             all_ids += list(batch_ids)
 
