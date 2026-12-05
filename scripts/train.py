@@ -10,7 +10,7 @@ from utils.data_utils import GalaxyDataset
 from utils.metrics import weighted_f1, macro_f1, report
 from models.model1 import build_model, NUM_CLASSES
 from scripts.eval import evaluate
-
+from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 
 def get_device():
     if torch.cuda.is_available():
@@ -35,19 +35,18 @@ def train(cfg):
     train_df = pd.read_csv(os.path.join(splits_dir, "train_split.csv"))
     val_df = pd.read_csv(os.path.join(splits_dir, "val_split.csv"))
 
-    # Class weights: compensate for class imbalance
+    # Class weights: square root inverse frequency
     counts = torch.bincount(
         torch.tensor(train_df["label"].values),
         minlength=NUM_CLASSES
     )
 
-    # Inverse frequency class weights
-    class_weights = (
+    class_weights = torch.sqrt(
         len(train_df) / (NUM_CLASSES * counts)
-    ).float()
-
+    )
+    class_weights = class_weights / class_weights.mean()
     class_weights = class_weights.to(device)
-    
+
     epochs = t["epochs"]
     if t["debug"]:
         train_df = train_df.sample(64, random_state=d["seed"])
@@ -70,6 +69,13 @@ def train(cfg):
     )
 
     model = build_model().to(device)
+
+    # EMA model
+    ema_model = AveragedModel(
+        model,
+        multi_avg_fn=get_ema_multi_avg_fn(0.998),
+        use_buffers=True
+    )
 
     # Different learning rates for backbone and classifier
     classifier = model.get_classifier()
@@ -125,17 +131,24 @@ def train(cfg):
             imgs, labels = imgs.to(device), labels.to(device)
 
             optimizer.zero_grad()
+
             loss = criterion(model(imgs), labels)
             loss.backward()
+
             optimizer.step()
+
+            # Update EMA weights
+            ema_model.update_parameters(model)
 
             total_loss += loss.item()
 
         scheduler.step()
 
         # --- validate ---
+        ema_model.eval()
+
         y_true, y_pred, val_loss = evaluate(
-            model, val_loader, device, criterion
+            ema_model.module, val_loader, device, criterion
         )
 
         weighted = weighted_f1(y_true, y_pred)
@@ -154,7 +167,7 @@ def train(cfg):
             best_f1 = macro
             best_true, best_pred = y_true, y_pred
             torch.save(
-                model.state_dict(),
+                ema_model.module.state_dict(),
                 os.path.join(ckpt_dir, "best.pt")
             )
             print("  saved new best model")
