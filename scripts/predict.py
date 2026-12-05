@@ -22,7 +22,7 @@ def predict(cfg):
                         batch_size=cfg["train"]["batch_size"], num_workers=2)
 
     model = build_model(pretrained=False)
-    ckpt = os.path.join(cfg["output_dir"], "checkpoints", "resnet50", "best.pt")    
+    ckpt = os.path.join(cfg["output_dir"], "checkpoints", "convnext_tiny", "best.pt")    
     model.load_state_dict(torch.load(ckpt, map_location=device))
     model.to(device).eval()
 
