@@ -6,7 +6,7 @@ from PIL import Image
 from torch.utils.data import Dataset
 from torchvision import transforms
 
-IMG_SIZE = 224
+IMG_SIZE = 320
 EXT = ".png"
 
 MEAN = [0.485, 0.456, 0.406]
@@ -16,13 +16,17 @@ STD = [0.229, 0.224, 0.225]
 def get_transforms(train):
     if train:
         return transforms.Compose([
-            transforms.Resize((IMG_SIZE, IMG_SIZE)),
-            transforms.RandomHorizontalFlip(p=0.5),
-            transforms.RandomVerticalFlip(p=0.5),
-            transforms.RandomRotation(degrees=180),
-            transforms.ToTensor(),
-            transforms.Normalize(MEAN, STD)
-        ])
+        transforms.Resize((IMG_SIZE, IMG_SIZE)),
+        transforms.RandomHorizontalFlip(p=0.5),
+        transforms.RandomVerticalFlip(p=0.5),
+        transforms.RandomRotation(degrees=180),
+        transforms.RandomAffine(
+            degrees=0,
+            translate=(0.05, 0.05)
+        ),
+        transforms.ToTensor(),
+        transforms.Normalize(MEAN, STD)
+    ])
     else:
         return transforms.Compose([
             transforms.Resize((IMG_SIZE, IMG_SIZE)),
