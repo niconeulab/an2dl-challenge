@@ -55,7 +55,7 @@ def predict(cfg):
     ckpt = os.path.join(
         cfg["output_dir"],
         "checkpoints",
-        "convnext_tiny",
+        "resnet50",
         "best.pt"
     )
 
@@ -69,9 +69,9 @@ def predict(cfg):
             imgs = imgs.to(device)
 
             # Average predictions over 8 transformations
-            #probs = predict_tta(model, imgs)
-            logits = model(imgs)
-            probs = torch.softmax(logits, dim=1)
+            probs = predict_tta(model, imgs)
+            #logits = model(imgs)
+            #probs = torch.softmax(logits, dim=1)
             all_preds += probs.argmax(dim=1).cpu().tolist()
             all_ids += list(batch_ids)
 
