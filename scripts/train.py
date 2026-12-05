@@ -41,15 +41,13 @@ def train(cfg):
         minlength=NUM_CLASSES
     )
 
-    # Use less aggressive weights to avoid overfitting on rare classes
-    class_weights = torch.sqrt(
+    # Inverse frequency class weights
+    class_weights = (
         len(train_df) / (NUM_CLASSES * counts)
-    )
+    ).float()
 
-    # Normalize weights
-    class_weights = class_weights / class_weights.mean()
     class_weights = class_weights.to(device)
-
+    
     epochs = t["epochs"]
     if t["debug"]:
         train_df = train_df.sample(64, random_state=d["seed"])
