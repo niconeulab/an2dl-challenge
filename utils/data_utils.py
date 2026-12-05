@@ -24,6 +24,11 @@ def get_transforms(train):
             degrees=0,
             translate=(0.05, 0.05)
         ),
+        transforms.RandomApply([
+            transforms.RandomAdjustSharpness(
+                sharpness_factor=1.5
+            )
+        ], p=0.15),
         transforms.ToTensor(),
         transforms.Normalize(MEAN, STD)
     ])
