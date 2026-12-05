@@ -1,0 +1,26 @@
+# Full clean refit: fixed epoch budget, no validation or early stopping.
+data:
+  root: data
+  labels_csv: data/train.csv
+  removed_csv: data/removed_ids_expanded.csv
+  sample_submission: data/sample_submission.csv
+  seed: 42
+
+train:
+  batch_size: 32
+  epochs: 26
+  cosine_epochs: 30
+  backbone_lr: 1.0e-4
+  head_lr: 1.0e-3
+  weight_decay: 0.05
+  label_smoothing: 0.1
+  class_weight_alpha: 0.5
+  num_workers: 2
+  amp: true
+
+predict:
+  batch_size: 32
+  tta: true
+  amp: true
+
+output_dir: outputs/dinov3/F01_full_clean
