@@ -7,7 +7,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from utils.data_utils import GalaxyDataset, EXT
-from models.model1 import build_model, NUM_CLASSES
+from utils.model_utils import build_model, NUM_CLASSES  # CHANGED: same model choice as in train.py
 from scripts.train import get_device
 
 PROB_COLS = [f"p{c}" for c in range(NUM_CLASSES)]
@@ -67,7 +67,7 @@ def predict(cfg):
 
     for ckpt in ckpts:
         name = os.path.basename(ckpt)[:-len(".pt")]  # "fold0" ... "fold4" or "best"
-        model = build_model(pretrained=False)
+        model = build_model(cfg, pretrained=False)  # CHANGED: cfg decides which model (weights come from the checkpoint)
         model.load_state_dict(torch.load(ckpt, map_location=device))
         model.to(device).eval()
 
