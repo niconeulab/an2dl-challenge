@@ -4,6 +4,9 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from utils.data_utils import GalaxyDataset
 from utils.metrics import weighted_f1, macro_f1, report
 from models.model1 import build_model, NUM_CLASSES
