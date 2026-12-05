@@ -3,7 +3,7 @@ import pandas as pd
 import torch
 import torch.nn as nn
 from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, ConcatDataset
 from tqdm import tqdm
 
 from utils.data_utils import GalaxyDataset
@@ -12,6 +12,7 @@ from models.model1 import build_model, NUM_CLASSES
 from scripts.eval import evaluate
 
 EMA_DECAY = 0.998  # EMA weights = average over roughly the last 1 / (1 - 0.998) = 500 steps (~5 epochs)
+WARMUP_EPOCHS = 2  # NEW: lr ramps up from 10% to 100% over the first 2 epochs (against random fold collapses)
 
 
 def get_device():
@@ -43,11 +44,18 @@ def train(cfg):
     device = get_device()
     use_amp = device == "cuda"  # mixed precision only on the Kaggle GPU
     img_dir = os.path.join(d["root"], d["train_img_dir"])
+    test_dir = os.path.join(d["root"], d["test_img_dir"])
 
     train_df, val_df, ckpt_name = load_split(cfg)
     print(f"Training {ckpt_name}: train {len(train_df)}  val {len(val_df)}")
 
-    # Class weights: rare classes count more in the loss (computed on the full train split)
+    # NEW: optional pseudo-labels = confident test predictions, added to TRAINING only (never to val)
+    pseudo_df = None
+    if t.get("pseudo_csv"):
+        pseudo_df = pd.read_csv(t["pseudo_csv"])
+        print(f"  + {len(pseudo_df)} pseudo-labeled test images (training only)")
+
+    # Class weights: rare classes count more in the loss (computed on the real train images only)
     counts = torch.bincount(torch.tensor(train_df["label"].values), minlength=NUM_CLASSES)
     class_weights = (len(train_df) / (NUM_CLASSES * counts)).float().to(device)
 
@@ -55,10 +63,15 @@ def train(cfg):
     if t["debug"]:
         train_df = train_df.sample(64, random_state=d["seed"])
         val_df = val_df.sample(32, random_state=d["seed"])
+        if pseudo_df is not None:
+            pseudo_df = pseudo_df.head(32)
         epochs = t["debug_epochs"]
 
-    train_loader = DataLoader(GalaxyDataset(train_df, img_dir, train=True),
-                              batch_size=t["batch_size"], shuffle=True, num_workers=4)
+    train_set = GalaxyDataset(train_df, img_dir, train=True)
+    if pseudo_df is not None:
+        # pseudo images live in the test folder, with the same training augmentations
+        train_set = ConcatDataset([train_set, GalaxyDataset(pseudo_df, test_dir, train=True)])
+    train_loader = DataLoader(train_set, batch_size=t["batch_size"], shuffle=True, num_workers=4)
     val_loader = DataLoader(GalaxyDataset(val_df, img_dir),
                             batch_size=t["batch_size"], num_workers=4)
 
@@ -68,7 +81,12 @@ def train(cfg):
     ema = AveragedModel(model, multi_avg_fn=get_ema_multi_avg_fn(EMA_DECAY), use_buffers=True)
     criterion = nn.CrossEntropyLoss(weight=class_weights, label_smoothing=t["label_smoothing"])
     optimizer = torch.optim.AdamW(model.parameters(), lr=t["lr"], weight_decay=0.05)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+    # NEW: short linear warmup, then cosine decay as before
+    warmup = min(WARMUP_EPOCHS, epochs - 1)
+    scheduler = torch.optim.lr_scheduler.SequentialLR(optimizer, milestones=[warmup], schedulers=[
+        torch.optim.lr_scheduler.LinearLR(optimizer, start_factor=0.1, total_iters=warmup),
+        torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs - warmup),
+    ])
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
     ckpt_dir = os.path.join(cfg["output_dir"], "checkpoints")
@@ -108,3 +126,4 @@ def train(cfg):
 
     print(f"Best val weighted F1 (EMA, {ckpt_name}): {best_f1:.4f}")
     report(best_true, best_pred)
+    return best_f1  # NEW: lets the notebook retrain a fold that collapsed
