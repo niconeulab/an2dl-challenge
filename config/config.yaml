@@ -1,8 +1,9 @@
+
 data:
   root: .
-  train_csv: ../an2dl2627/train.csv
-  train_img_dir: ../an2dl2627/train
-  test_img_dir: ../an2dl2627/test
+  train_csv: /kaggle/input/datasets/anneaaaaa/pastagalaxy/an2dl2627/train.csv
+  train_img_dir: /kaggle/input/datasets/anneaaaaa/pastagalaxy/an2dl2627/train
+  test_img_dir: /kaggle/input/datasets/anneaaaaa/pastagalaxy/an2dl2627/test
   splits_dir: data/splits
   val_fraction: 0.2
   seed: 42
@@ -13,6 +14,6 @@ train:
   lr: 1.0e-4
   label_smoothing: 0.1
   debug: false
-  debug_epochs: 3         # test mode on local pc with only 1 epoch
+  debug_epochs: 3
 
 output_dir: outputs

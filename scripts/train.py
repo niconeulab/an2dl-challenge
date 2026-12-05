@@ -1,8 +1,9 @@
+
 import os
 import pandas as pd
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, WeightedRandomSampler
+from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from utils.data_utils import GalaxyDataset
@@ -47,7 +48,8 @@ def train(cfg):
 
     # Normalize weights
     class_weights = class_weights / class_weights.mean()
-    class_weights = class_weights.to(device)    
+    class_weights = class_weights.to(device)
+
     epochs = t["epochs"]
     if t["debug"]:
         train_df = train_df.sample(64, random_state=d["seed"])
@@ -56,36 +58,21 @@ def train(cfg):
 
     train_dataset = GalaxyDataset(train_df, img_dir, train=True)
 
-    # Dataset without random augmentations, used to measure sample difficulty
-    difficulty_dataset = GalaxyDataset(train_df, img_dir, train=False)
-
-    difficulty_loader = DataLoader(
-        difficulty_dataset,
-        batch_size=t["batch_size"],
-        shuffle=False,
-        num_workers=0
-    )
-
-    # Initially, all images have the same sampling probability
-    sample_weights = torch.ones(len(train_dataset), dtype=torch.double)
-
-    sampler = WeightedRandomSampler(
-        weights=sample_weights,
-        num_samples=len(train_dataset),
-        replacement=True
-    )
-
     train_loader = DataLoader(
         train_dataset,
         batch_size=t["batch_size"],
-        sampler=sampler,
+        shuffle=True,
         num_workers=0
     )
-    val_loader = DataLoader(GalaxyDataset(val_df, img_dir),
-                            batch_size=t["batch_size"], num_workers=0)
+
+    val_loader = DataLoader(
+        GalaxyDataset(val_df, img_dir),
+        batch_size=t["batch_size"],
+        num_workers=0
+    )
 
     model = build_model().to(device)
-    
+
     # Different learning rates for backbone and classifier
     classifier = model.get_classifier()
 
@@ -116,61 +103,43 @@ def train(cfg):
         label_smoothing=t["label_smoothing"]
     )
 
-    # Measure sample difficulty without class weighting.
-    # Class imbalance is already handled by the training criterion.
-    difficulty_criterion = nn.CrossEntropyLoss(
-        label_smoothing=t["label_smoothing"],
-        reduction="none"
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer,
+        T_max=epochs
     )
 
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
-
-    ckpt_dir = os.path.join(cfg["output_dir"], "checkpoints", "convnext_tiny")    
+    ckpt_dir = os.path.join(
+        cfg["output_dir"], "checkpoints", "convnext_tiny"
+    )
     os.makedirs(ckpt_dir, exist_ok=True)
+
     best_f1 = -1.0  # so the first epoch is always saved
 
     for epoch in range(1, epochs + 1):
         # --- train ---
         model.train()
         total_loss = 0.0
-        for imgs, labels in tqdm(train_loader, desc=f"Epoch {epoch}/{epochs} train"):
+
+        for imgs, labels in tqdm(
+            train_loader,
+            desc=f"Epoch {epoch}/{epochs} train"
+        ):
             imgs, labels = imgs.to(device), labels.to(device)
+
             optimizer.zero_grad()
             loss = criterion(model(imgs), labels)
             loss.backward()
             optimizer.step()
+
             total_loss += loss.item()
+
         scheduler.step()
 
-        # --- update sample difficulty ---
-        model.eval()
-        all_losses = []
-
-        with torch.no_grad():
-            for imgs, labels in difficulty_loader:
-                imgs = imgs.to(device)
-                labels = labels.to(device)
-
-                logits = model(imgs)
-                losses = difficulty_criterion(logits, labels)
-
-                all_losses.extend(losses.cpu().tolist())
-
-        # Convert individual losses into sampling weights
-        losses = torch.tensor(all_losses, dtype=torch.double)
-
-        # Normalize losses to avoid excessively large sampling weights
-        losses = losses / (losses.mean() + 1e-8)
-
-        # Moderate hard-example mining:
-        # difficult images receive higher probability, but no image dominates
-        sample_weights = torch.clamp(losses, min=0.5, max=2.0)
-
-        # Update the sampler for the next epoch
-        sampler.weights = sample_weights
-
         # --- validate ---
-        y_true, y_pred, val_loss = evaluate(model, val_loader, device, criterion)
+        y_true, y_pred, val_loss = evaluate(
+            model, val_loader, device, criterion
+        )
+
         weighted = weighted_f1(y_true, y_pred)
         macro = macro_f1(y_true, y_pred)
         train_loss = total_loss / len(train_loader)
@@ -182,10 +151,14 @@ def train(cfg):
             f"Weighted F1 {weighted:.4f} | "
             f"Macro F1 {macro:.4f}"
         )
+
         if macro > best_f1:
             best_f1 = macro
             best_true, best_pred = y_true, y_pred
-            torch.save(model.state_dict(), os.path.join(ckpt_dir, "best.pt"))
+            torch.save(
+                model.state_dict(),
+                os.path.join(ckpt_dir, "best.pt")
+            )
             print("  saved new best model")
 
     print(f"Best val macro F1: {best_f1:.4f}")
