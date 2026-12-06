@@ -75,7 +75,7 @@ def predict(cfg):
         for imgs, batch_ids in tqdm(loader, desc="Predict"):
             imgs = imgs.to(device)
 
-            probs = predict_tta(model, imgs, bias_7=-0.1)
+            probs = predict_tta(model, imgs, bias_7=0.0)
 
             all_preds += probs.argmax(dim=1).cpu().tolist()
             all_ids += list(batch_ids)
