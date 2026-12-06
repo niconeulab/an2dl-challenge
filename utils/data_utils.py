@@ -21,11 +21,6 @@ def get_transforms(train):
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.RandomVerticalFlip(p=0.5),
             transforms.RandomRotation(degrees=180),
-            transforms.RandomAffine(
-                degrees=0,
-                translate=(0.05, 0.05)
-            ),
-
             # Gaussian Blur: leggero, applicato nel 15% dei casi
             transforms.RandomApply([
                 transforms.GaussianBlur(
