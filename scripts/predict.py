@@ -50,13 +50,13 @@ def predict(cfg):
         num_workers=2
     )
 
-    # Load the best convnext_tiny checkpoint
+    # Load the best dino_v3 checkpoint
     model = build_model(pretrained=False)
 
     ckpt = os.path.join(
         cfg["output_dir"],
         "checkpoints",
-        "convnext_tiny",
+        "dinov3",
         "best.pt"
     )
 
