@@ -113,7 +113,7 @@ def train(cfg):
     )
 
     ckpt_dir = os.path.join(
-        cfg["output_dir"], "checkpoints", "dinov3"
+        cfg["output_dir"], "checkpoints", "convnext_tiny"
     )
     os.makedirs(ckpt_dir, exist_ok=True)
 

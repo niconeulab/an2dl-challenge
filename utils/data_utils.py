@@ -6,7 +6,7 @@ from PIL import Image
 from torch.utils.data import Dataset
 from torchvision import transforms
 
-IMG_SIZE = 256
+IMG_SIZE = 320
 EXT = ".png"
 
 MEAN = [0.485, 0.456, 0.406]
