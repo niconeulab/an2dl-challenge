@@ -9,15 +9,13 @@ from omegaconf import OmegaConf
 
 from utils.data_utils import GalaxyDataset
 from models.model1 import build_model
-from scripts.train import get_device
+def get_device():
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
-def predict_tta(model, imgs):
-    """Return averaged probabilities over 8 TTA transformations."""
-    probs = torch.zeros(
-        imgs.size(0), 10,
-        device=imgs.device
-    )
+def predict_tta_logits(model, imgs):
+    """Return logits for all 8 TTA transformations."""
+    all_logits = []
 
     for flip in (False, True):
         x = torch.flip(imgs, dims=[3]) if flip else imgs
@@ -25,10 +23,9 @@ def predict_tta(model, imgs):
         for k in range(4):
             rotated = torch.rot90(x, k, dims=[2, 3])
             logits = model(rotated)
-            probs += torch.softmax(logits, dim=1)
+            all_logits.append(logits)
 
-    return probs / 8
-
+    return torch.stack(all_logits, dim=1)
 
 def main():
     cfg = OmegaConf.load("config/config.yaml")
@@ -67,20 +64,20 @@ def main():
     )
     model.to(device).eval()
 
-    # Calculate TTA probabilities only once
-    all_probs = []
+    # Calculate TTA logits only once
+    all_logits = []
     all_labels = []
 
     with torch.no_grad():
         for imgs, labels in val_loader:
             imgs = imgs.to(device)
 
-            probs = predict_tta(model, imgs)
+            logits = predict_tta_logits(model, imgs)
 
-            all_probs.append(probs.cpu())
+            all_logits.append(logits.cpu())
             all_labels.extend(labels.tolist())
 
-    all_probs = torch.cat(all_probs, dim=0)
+    all_logits = torch.cat(all_logits, dim=0)
     labels = torch.tensor(all_labels)
 
     # Compare different biases
@@ -91,19 +88,15 @@ def main():
     print(f"{'Bias':<10}{'Macro F1':<15}{'Class 0':<12}{'Class 6':<12}{'Class 7':<12}")
 
     for bias in biases:
-        adjusted_probs = all_probs.clone()
+        adjusted_logits = all_logits.clone()
 
-        # Apply bias to class 7
-        adjusted_probs[:, 7] = (
-            adjusted_probs[:, 7] * torch.exp(torch.tensor(bias))
-        )
+        adjusted_logits[:, :, 7] += bias
 
-        predictions = adjusted_probs.argmax(dim=1)
+        probs = torch.softmax(adjusted_logits, dim=2).mean(dim=1)
 
-        macro = f1_score(
-            labels, predictions,
-            average="macro"
-        )
+        predictions = probs.argmax(dim=1)
+
+        macro = f1_score(labels, predictions, average="macro")
 
         class_f1 = f1_score(
             labels, predictions,
@@ -118,7 +111,5 @@ def main():
             f"{class_f1[6]:<12.4f}"
             f"{class_f1[7]:<12.4f}"
         )
-
-
 if __name__ == "__main__":
     main()
