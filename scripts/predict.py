@@ -10,7 +10,7 @@ from models.model1 import build_model
 from scripts.train import get_device
 
 
-def predict_tta(model, imgs):
+def predict_tta(model, imgs, bias_7=0.0):
     """
     Test-Time Augmentation:
     4 rotations x 2 horizontal orientations = 8 predictions.
@@ -24,10 +24,16 @@ def predict_tta(model, imgs):
         for k in range(4):
             rotated = torch.rot90(x, k, dims=[2, 3])
             logits = model(rotated)
+
+            logits = adjust_logits(logits, bias_7)
+
             probs += torch.softmax(logits, dim=1)
 
     return probs / 8
-
+def adjust_logits(logits, bias_7=0.0):
+    logits = logits.clone()
+    logits[:, 7] += bias_7
+    return logits
 
 def predict(cfg):
     d = cfg["data"]
@@ -69,7 +75,7 @@ def predict(cfg):
         for imgs, batch_ids in tqdm(loader, desc="Predict"):
             imgs = imgs.to(device)
 
-            probs = predict_tta(model, imgs)
+            probs = predict_tta(model, imgs, bias_7=-0.1)
 
             all_preds += probs.argmax(dim=1).cpu().tolist()
             all_ids += list(batch_ids)
