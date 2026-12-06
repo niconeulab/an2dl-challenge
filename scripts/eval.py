@@ -3,6 +3,31 @@ import torch
 from tqdm import tqdm
 
 
+def evaluate(model, loader, device, criterion):
+    model.eval()
+    y_true, y_pred = [], []
+    total_loss = 0.0
+
+    with torch.no_grad():
+        for imgs, labels in tqdm(loader, desc="Eval"):
+            imgs = imgs.to(device)
+            labels = labels.to(device)
+
+            logits = model(imgs)
+            loss = criterion(logits, labels)
+
+            total_loss += loss.item()
+
+            preds = logits.argmax(dim=1)
+
+            y_pred.extend(preds.cpu().tolist())
+            y_true.extend(labels.cpu().tolist())
+
+    avg_loss = total_loss / len(loader)
+
+    return y_true, y_pred, avg_loss
+
+
 def evaluate_tta(model, loader, device, bias_7=0.0):
     model.eval()
     y_true, y_pred = [], []
@@ -23,9 +48,10 @@ def evaluate_tta(model, loader, device, bias_7=0.0):
                     rotated = torch.rot90(x, k, dims=[2, 3])
                     logits = model(rotated)
 
-                    logits[:, 7] += bias_7
+                    adjusted_logits = logits.clone()
+                    adjusted_logits[:, 7] += bias_7
 
-                    probs += torch.softmax(logits, dim=1)
+                    probs += torch.softmax(adjusted_logits, dim=1)
 
             probs /= 8
 
