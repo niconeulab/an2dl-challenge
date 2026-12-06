@@ -1,6 +1,6 @@
 import timm
 
-MODEL_NAME = "resnet50"
+MODEL_NAME = "vit_base_patch16_dinov3.lvd1689m"
 NUM_CLASSES = 10
 
 def build_model(pretrained=True, freeze_backbone=False):

@@ -92,11 +92,11 @@ def train(cfg):
         [
             {
                 "params": backbone_params,
-                "lr": 1e-4
+                "lr": 1e-5
             },
             {
                 "params": classifier_params,
-                "lr": 5e-4
+                "lr": 1e-4
             }
         ],
         weight_decay=0.05
@@ -113,7 +113,7 @@ def train(cfg):
     )
 
     ckpt_dir = os.path.join(
-        cfg["output_dir"], "checkpoints", "resnet50"
+        cfg["output_dir"], "checkpoints", "dinov3"
     )
     os.makedirs(ckpt_dir, exist_ok=True)
 

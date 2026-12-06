@@ -50,12 +50,13 @@ def predict(cfg):
         num_workers=2
     )
 
-    # Load the best checkpoint
+    # Load the best DINOv3 checkpoint
     model = build_model(pretrained=False)
+
     ckpt = os.path.join(
         cfg["output_dir"],
         "checkpoints",
-        "resnet50",
+        "dinov3",
         "best.pt"
     )
 
@@ -68,10 +69,8 @@ def predict(cfg):
         for imgs, batch_ids in tqdm(loader, desc="Predict"):
             imgs = imgs.to(device)
 
-            # Average predictions over 8 transformations
             probs = predict_tta(model, imgs)
-            #logits = model(imgs)
-            #probs = torch.softmax(logits, dim=1)
+
             all_preds += probs.argmax(dim=1).cpu().tolist()
             all_ids += list(batch_ids)
 
