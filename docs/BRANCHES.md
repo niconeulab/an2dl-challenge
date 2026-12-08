@@ -1,48 +1,16 @@
-# Branch inventory and delivery checklist
-
-Audit date: 2026-12-07. Branches listed below were inspected against `main`. Keep original branches until the team confirms the final report is complete. No branch deletion or history rewriting is required.
-
-## Delivery / primary source branches
-
-| Branch | Role | Action |
-|---|---|---|
-| `marti/final-delivery` (proposed) | Final submission script, README, results and provenance; based on `nico/pseudo-blur` | Review with team before merge |
-| `nico/pseudo-blur` | ConvNeXtV2 clean K-fold, blur, EMA and optional pseudo-label training | Preserve; export exact winning run config and notebook |
-| `alg/first` | Alien detection, near-duplicate inspection; checked-in model is ConvNeXtV2 | Preserve; Alankar to add winning DINOv2 notebook/config and training provenance |
-| `annea/my-work` | DINOv3 ViT-Base, TTA and class-logit adjustments | Preserve for report and reproducibility |
-| `marti/team-ensemble` | Earlier 3-model voting and DINOv3 experiment history | Preserve; final T05 is a different algorithm |
-| `marti/full-clean-kaggle` | DINOv3 all-3000-clean training and inference | Preserve for report |
-| `main` | Existing shared baseline | No changes until review |
-
-## Experimental history
+# Branch inventory
 
 | Branch | Role |
 |---|---|
-| `marti/dinov3-new-improvements` | DINOv3 training, metrics and experimental improvements |
-| `marti/testing-branch` | Earlier DINOv3 integration |
-| `nico/blur` | Blur augmentation and K-fold |
-| `nico/dino-blur` | DINOv3 ViT-Base with blur |
-| `nico/kfold` | Earlier K-fold |
-| `nico/kfold-clean` | 3,000-image clean K-fold |
-| `nico/color-norm` | Gray World preprocessing |
-| `nico/pseudo-balanced` | Balanced pseudo labels |
-| `nico/pseudolabel` | Earlier pseudo-label experiment |
+| `marti/final-delivery` | Final 30/50/20 ensemble and documentation |
+| `marti/team-ensemble` | Historical team voting experiments |
+| `marti/full-clean-kaggle` | DINOv3-S full-data refit (F01) |
+| `marti/dinov3-new-improvements` | DINOv3-S training and validation experiments |
+| `marti/testing-branch` | Duplicate development ref |
+| `nico/pseudo-blur` | ConvNeXt V2 clean K-fold and pseudo-label training |
+| `alg/first` | Cleaning and earlier experiments |
+| `annea/my-work` | Earlier DINOv3-B work |
 
-## Already incorporated in current main
+Alankar's final DINOv2 implementation is available in [alg/dinov2_kfold](https://github.com/alankargupta/an2dl-challenge/tree/alg/dinov2_kfold) in his fork.
 
-These three branches had no commits ahead of main at audit time. They are candidates for archival **after team approval**; do not delete them today.
-
-- `nico/alien-filter`
-- `nico/color-aug`
-- `nico/testing-branch`
-
-## Before final submission
-
-- [ ] Nico: save exact winning Kaggle notebook, checkpoint identifiers, actual hyperparameters and probability export details.
-- [ ] Alankar: save exact winning DINOv2 code/config, notebook and probability export details.
-- [ ] Verify input CSV SHA-256 hashes against `RESULTS.md`.
-- [ ] Regenerate T05 using the README command.
-- [ ] Report local validation separately from public leaderboard scores.
-- [ ] Document permitted data usage, including pseudo-labeling if used.
-- [ ] Review shared branch changes with the team, then choose whether to merge to main.
-- [ ] Leave all historical branches accessible until the report is finalized.
+The final blend uses Annea's DINOv3-B, not Martina's DINOv3-S. The delivery notebooks are separate from this branch. DINOv3-S experiments use different validation splits as cleaning progresses. The EMA backup is retained as historical experimental code. Preserve Git history and review any merge to main with the team.

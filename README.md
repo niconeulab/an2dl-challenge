@@ -1,36 +1,23 @@
 # AN2DL — galaxy image classification
 
-Delivery candidate, based on `nico/pseudo-blur`. The best reported public leaderboard score is **0.8613**, obtained by equal-weight soft voting of two independently developed model ensembles (Nico and Alankar). This is not a local validation result.
+Best reported public weighted F1: **0.8641**, using ConvNeXt V2 (30%), DINOv2-B (50%) and DINOv3-B (20%). This is not a local validation score.
 
-## Reproduce the final submission (T05)
+## Reproduce the final submission
 
-Install NumPy and pandas if needed:
-
-```bash
-python -m pip install numpy pandas
-```
-
-Obtain the two original probability CSV files from the team (not the hard-label submissions):
-
-- Nico: `probs_ensemble_blur_conv_pseudo_BEST.csv`
-- Alankar: `probs_ensemble.csv`
-
-Store them locally, for example in `outputs/inputs/`. Neither probabilities nor checkpoints are included in this package.
+Install `numpy` and `pandas`. Obtain the three original probability CSVs from the team or the ensemble notebook's external artifacts. Place them in `outputs/inputs/`.
 
 ```bash
-python scripts/final_ensemble.py --nico outputs/inputs/probs_ensemble_blur_conv_pseudo_BEST.csv --alankar outputs/inputs/probs_ensemble.csv --out outputs/T05
+python scripts/final_ensemble.py --nico outputs/inputs/probs_ensemble_blur_conv_pseudo_BEST.csv --alankar outputs/inputs/probs_ensemble.csv --annea outputs/inputs/probs_anne.csv --out outputs/final
 ```
 
-Outputs:
+The script validates and aligns all 14,736 test IDs, averages class probabilities and exports `submission_final_08641.csv` and `probs_final.csv`. To reproduce the earlier 0.8613 ensemble, use `--variant T05` and omit `--annea`.
 
-- `outputs/T05/submission_T05_nico_alankar.csv`: 14,736 labels.
-- `outputs/T05/probs_T05.csv`: class probabilities for possible analyses.
+## Experimental history
 
-The script checks unique and complete IDs, aligns by ID, validates probabilities and averages the two probability matrices before taking argmax. DINOv3 is deliberately excluded from this final blend.
+- [Results and hashes](docs/RESULTS.md)
+- [Branch inventory](docs/BRANCHES.md)
+- [DINOv3-S training and full-data refit](https://github.com/niconeulab/an2dl-challenge/tree/marti/full-clean-kaggle)
+- [DINOv2-B training](https://github.com/alankargupta/an2dl-challenge/tree/alg/dinov2_kfold)
+- [ConvNeXt V2 training](https://github.com/niconeulab/an2dl-challenge/tree/nico/pseudo-blur)
 
-## Training and experimental history
-
-- [Branch inventory](docs/BRANCHES.md): code locations, retained experiments and open integration tasks.
-- [Reported results](docs/RESULTS.md): experiment history, input hashes and limitations.
-
-The ConvNeXtV2 training code inherited from `nico/pseudo-blur` includes the cleaned splits, augmentation, K-fold, EMA, warmup, gradient clipping and optional pseudo labels. Its tracked config is a debug config, **not the exact winning Kaggle run configuration**. Do not treat running `main.py` as reproducing the final ensemble. Alankar's winning DINOv2 training configuration and notebook still need to be added by its author. The final prediction can be regenerated exactly from the two saved inputs; complete end-to-end training reproducibility is pending.
+The training code inherited on this branch uses a tracked debug configuration, not the exact winning ConvNeXt configuration. Running `main.py` does not reproduce the final ensemble. The separately delivered notebooks document training and inference. Probability files, datasets and checkpoints are external inputs. Exact end-to-end retraining of every historical run has not been verified.
